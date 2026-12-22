@@ -1,0 +1,11 @@
+.gradle/
+build/
+local.properties
+*.apk
+*.keystore
+*.jks
+.idea/
+*.iml
+# never commit client data backups
+gst-desk-backup-*.json
+gst-clients-*.csv
