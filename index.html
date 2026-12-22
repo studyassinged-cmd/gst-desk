@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GST Desk – Filing Deadline Tracker</title>
+<style>
+  :root{
+    --bg:#f4f6f5; --card:#ffffff; --ink:#16211d; --muted:#64726c; --line:#dfe5e2;
+    --brand:#0f6b4f; --brand-ink:#ffffff; --brand-soft:#e3f1ec;
+    --red:#b42318; --red-soft:#fde8e6; --amber:#9a5b00; --amber-soft:#fdf0d5;
+    --green:#1b6e3c; --green-soft:#e2f3e8; --blue:#1d4f91; --blue-soft:#e4edf9;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 "Segoe UI",system-ui,sans-serif}
+  header{background:var(--brand);color:var(--brand-ink);padding:18px 24px;display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+  header h1{margin:0;font-size:20px;font-weight:650;letter-spacing:.2px}
+  header .sub{opacity:.8;font-size:13px}
+  header .spacer{flex:1}
+  main{max-width:1080px;margin:0 auto;padding:20px 16px 60px}
+  button{font:inherit;cursor:pointer;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px}
+  button:hover{border-color:#b9c4bf}
+  button.primary{background:var(--brand);color:#fff;border-color:var(--brand);font-weight:600}
+  header button{background:rgba(255,255,255,.14);color:#fff;border-color:rgba(255,255,255,.3)}
+  header button.primary{background:#fff;color:var(--brand);border-color:#fff}
+  button.wa{background:#1fa855;border-color:#1fa855;color:#fff;font-weight:600}
+  button.danger{color:var(--red)}
+  button.small{padding:5px 9px;font-size:13px}
+  .tiles{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:16px}
+  .tile{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px 16px;cursor:pointer}
+  .tile.active{border-color:var(--brand);box-shadow:0 0 0 2px var(--brand-soft)}
+  .tile .n{font-size:26px;font-weight:700;line-height:1.1}
+  .tile .l{color:var(--muted);font-size:13px}
+  .tile.red .n{color:var(--red)} .tile.amber .n{color:var(--amber)} .tile.green .n{color:var(--green)}
+  .bar{display:flex;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+  input,select,textarea{font:inherit;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:#fff;color:var(--ink);width:100%}
+  input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--brand);outline-offset:1px}
+  .bar input{flex:1;min-width:200px}
+  .bar select{width:auto}
+  .list{display:flex;flex-direction:column;gap:10px}
+  .row{background:var(--card);border:1px solid var(--line);border-left:5px solid var(--line);border-radius:12px;padding:14px 16px;display:grid;grid-template-columns:1.5fr 1fr auto;gap:14px;align-items:center}
+  .row.overdue{border-left-color:var(--red)} .row.soon{border-left-color:#e0a100} .row.ok{border-left-color:var(--brand)} .row.filed{border-left-color:#9fb0a9;opacity:.75}
+  .name{font-weight:650;font-size:16px}
+  .meta{color:var(--muted);font-size:13px;margin-top:2px;word-break:break-word}
+  .mono{font-family:Consolas,monospace;letter-spacing:.3px}
+  .due{font-weight:600}
+  .chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 9px;border-radius:99px;margin-top:4px}
+  .chip.red{background:var(--red-soft);color:var(--red)} .chip.amber{background:var(--amber-soft);color:var(--amber)}
+  .chip.green{background:var(--green-soft);color:var(--green)} .chip.blue{background:var(--blue-soft);color:var(--blue)}
+  .acts{display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+  .empty{text-align:center;color:var(--muted);padding:50px 20px;background:var(--card);border:1px dashed var(--line);border-radius:12px}
+  dialog{border:none;border-radius:14px;padding:0;width:min(560px,94vw);box-shadow:0 20px 60px rgba(0,0,0,.25)}
+  dialog::backdrop{background:rgba(10,25,20,.45)}
+  dialog form{padding:22px}
+  dialog h2{margin:0 0 14px;font-size:18px}
+  .grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  .grid .full{grid-column:1/-1}
+  label{font-size:13px;font-weight:600;color:var(--muted);display:block;margin-bottom:4px}
+  .hint{font-size:12px;color:var(--amber);margin-top:3px;min-height:16px}
+  .help{font-size:12px;color:var(--muted);margin-top:4px}
+  .foot{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
+  .preview{background:var(--brand-soft);border-radius:10px;padding:12px;white-space:pre-wrap;font-size:14px;margin-top:8px}
+  #toast{position:fixed;bottom:22px;left:50%;transform:translateX(-50%);background:#16211d;color:#fff;padding:10px 18px;border-radius:99px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none}
+  #toast.show{opacity:1}
+  @media(max-width:760px){.tiles{grid-template-columns:repeat(2,1fr)}.row{grid-template-columns:1fr}.acts{justify-content:flex-start}.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>GST Desk</h1>
+    <div class="sub" id="today"></div>
+  </div>
+  <div class="spacer"></div>
+  <button id="btnSettings">Settings</button>
+  <button id="btnBackup">Backup</button>
+  <button class="primary" id="btnAdd">+ Add client</button>
+</header>
+
+<main>
+  <section class="tiles" id="tiles"></section>
+  <div class="bar">
+    <input id="search" type="search" placeholder="Search by name, username or phone…">
+    <select id="fType"><option value="">All return types</option></select>
+  </div>
+  <section class="list" id="list"></section>
+</main>
+
+<!-- Add / edit client -->
+<dialog id="dlgClient">
+  <form method="dialog" id="frmClient">
+    <h2 id="dlgTitle">Add client</h2>
+    <div class="grid">
+      <div class="full"><label for="cName">Client / business name *</label><input id="cName" required maxlength="80"></div>
+      <div><label for="cUser">Username</label><input id="cUser" class="mono" maxlength="60" autocomplete="off"></div>
+      <div><label for="cPass">Password</label>
+        <div style="display:flex;gap:6px"><input id="cPass" class="mono" type="password" maxlength="60" autocomplete="new-password"><button type="button" id="cPassShow">Show</button></div></div>
+      <div><label for="cPhone">WhatsApp / mobile number</label><input id="cPhone" inputmode="tel" maxlength="16" placeholder="98765 43210"></div>
+      <div><label for="cType">Return type</label><select id="cType"></select></div>
+      <div><label for="cDue">Filing deadline *</label><input id="cDue" type="date" required></div>
+      <div><label for="cRepeat">Repeats</label>
+        <select id="cRepeat">
+          <option value="monthly">Every month (same date)</option>
+          <option value="quarterly">Every quarter</option>
+          <option value="yearly">Every year</option>
+          <option value="none">Does not repeat</option>
+        </select>
+        <div class="help">When you mark a return as filed, the next deadline is set automatically.</div>
+      </div>
+      <div class="full"><label for="cNote">Note</label><input id="cNote" maxlength="140" placeholder="e.g. waiting for purchase bills"></div>
+    </div>
+    <div class="foot">
+      <button type="button" data-close>Cancel</button>
+      <button class="primary" type="submit">Save client</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Reminder -->
+<dialog id="dlgMsg">
+  <form method="dialog">
+    <h2>Send reminder</h2>
+    <div class="meta" id="msgTo"></div>
+    <label for="msgText" style="margin-top:12px">Message (you can edit before sending)</label>
+    <textarea id="msgText" rows="6"></textarea>
+    <div class="foot">
+      <button type="button" data-close>Close</button>
+      <button type="button" id="msgCopy">Copy</button>
+      <button type="button" id="msgSms">SMS</button>
+      <button type="button" class="wa" id="msgWa">Send on WhatsApp</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Settings -->
+<dialog id="dlgSettings">
+  <form method="dialog" id="frmSettings">
+    <h2>Settings</h2>
+    <div class="grid">
+      <div><label for="sFirm">Your firm name</label><input id="sFirm" maxlength="60" placeholder="e.g. Sharma Tax Consultants"></div>
+      <div><label for="sDays">Start reminding (days before deadline)</label><input id="sDays" type="number" min="1" max="30"></div>
+      <div class="full"><label for="sTpl">Reminder message</label><textarea id="sTpl" rows="5"></textarea>
+        <div class="help">Words in {brackets} are filled in for each client: {name} {username} {return} {date} {days} {firm}. The password is never put in a message.</div>
+        <div class="preview" id="tplPreview"></div>
+      </div>
+    </div>
+    <div class="foot">
+      <button type="button" id="sReset">Reset message</button>
+      <button type="button" data-close>Cancel</button>
+      <button class="primary" type="submit">Save</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- Backup -->
+<dialog id="dlgBackup">
+  <form method="dialog">
+    <h2>Backup</h2>
+    <p class="meta">Your client list is saved only in this browser on this computer. Download a backup regularly so you never lose it. The backup file contains the saved passwords, so keep it in a safe place. The Excel list does not include passwords.</p>
+    <div class="foot" style="justify-content:flex-start;flex-wrap:wrap">
+      <button type="button" class="primary" id="bExport">Download backup</button>
+      <button type="button" id="bCsv">Download Excel list (CSV)</button>
+      <button type="button" id="bImport">Restore from backup…</button>
+      <input type="file" id="bFile" accept=".json" hidden>
+    </div>
+    <div class="foot"><button type="button" data-close>Close</button></div>
+  </form>
+</dialog>
+
+<div id="toast" role="status"></div>
+
+<script>
+(function(){
+  'use strict';
+  var KEY = 'gstdesk.v1';
+  var TYPES = ['GSTR-3B','GSTR-1','GSTR-1 (IFF)','CMP-08','GSTR-4','GSTR-9','GSTR-9C','GST Registration','Other'];
+  var DEFAULT_TPL = 'Dear {name},\n\nYour {return} filing date is coming: {date} ({days}).\nPlease share your sales and purchase details in time to avoid late fee and interest.\n\n- {firm}';
+  var shown = {};
+
+  var state = load();
+  var filter = 'all', editingId = null, msgClient = null;
+  var $ = function(id){ return document.getElementById(id); };
+
+  function load(){
+    var s;
+    try { s = JSON.parse(localStorage.getItem(KEY)); } catch(e){}
+    if(!s || !Array.isArray(s.clients)) s = {clients:[], settings:{}};
+    s.settings = Object.assign({firm:'', days:5, template:DEFAULT_TPL}, s.settings || {});
+    return s;
+  }
+  function save(){
+    try { localStorage.setItem(KEY, JSON.stringify(state)); }
+    catch(e){ toast('Could not save – browser storage is blocked'); }
+  }
+
+  /* ---------- dates ---------- */
+  function iso(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
+  function parse(s){ var p = s.split('-'); return new Date(+p[0], +p[1]-1, +p[2]); }
+  function todayIso(){ return iso(new Date()); }
+  function daysLeft(due){ return Math.round((parse(due) - parse(todayIso())) / 86400000); }
+  function nice(s){ return parse(s).toLocaleDateString('en-IN',{day:'numeric',month:'short',year:'numeric'}); }
+  function addMonths(s, n){
+    var d = parse(s), day = d.getDate();
+    var t = new Date(d.getFullYear(), d.getMonth()+n, 1);
+    var last = new Date(t.getFullYear(), t.getMonth()+1, 0).getDate();
+    t.setDate(Math.min(day, last));
+    return iso(t);
+  }
+  function daysText(n){
+    if(n < 0) return 'overdue by ' + (-n) + (n === -1 ? ' day' : ' days');
+    if(n === 0) return 'today';
+    if(n === 1) return 'tomorrow';
+    return n + ' days left';
+  }
+
+  /* ---------- helpers ---------- */
+  function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+  function phoneDigits(p){
+    var d = String(p || '').replace(/\D/g,'');
+    if(d.length === 11 && d[0] === '0') d = d.slice(1);
+    if(d.length === 10) d = '91' + d;
+    return d;
+  }
+  function status(c){
+    if(c.filed) return 'filed';
+    var n = daysLeft(c.due);
+    if(n < 0) return 'overdue';
+    if(n <= state.settings.days) return 'soon';
+    return 'ok';
+  }
+  function fill(tpl, c){
+    var map = {
+      name:c.name, username:c.username || '', 'return':c.type, date:nice(c.due),
+      days:daysText(daysLeft(c.due)), firm:state.settings.firm || 'Your GST consultant'
+    };
+    return tpl.replace(/\{(\w+)\}/g, function(m, k){ return k in map ? map[k] : m; });
+  }
+  function toast(t){
+    var el = $('toast'); el.textContent = t; el.classList.add('show');
+    clearTimeout(toast.t); toast.t = setTimeout(function(){ el.classList.remove('show'); }, 2200);
+  }
+  function openUrl(url, newTab){
+    if(window.Android && Android.openUrl) Android.openUrl(url);
+    else if(newTab) window.open(url, '_blank', 'noopener');
+    else window.location.href = url;
+  }
+  function copyText(text, done){
+    if(window.Android && Android.copy){ Android.copy(text); done(); return; }
+    var fallback = function(){
+      var ta = document.createElement('textarea'); ta.value = text;
+      (document.querySelector('dialog[open]') || document.body).appendChild(ta);
+      ta.select(); document.execCommand('copy'); ta.remove(); done();
+    };
+    if(navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(done, fallback);
+    else fallback();
+  }
+  function download(name, text, mime){
+    if(window.Android && Android.saveFile){ Android.saveFile(name, text, mime); return; }
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([text], {type:mime}));
+    a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+  }
+
+  /* ---------- render ---------- */
+  function render(){
+    $('today').textContent = 'Today: ' + new Date().toLocaleDateString('en-IN',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+    var counts = {all:state.clients.length, overdue:0, soon:0, ok:0, filed:0};
+    state.clients.forEach(function(c){ counts[status(c)]++; });
+    var tiles = [
+      ['all','All filings',counts.all,''],
+      ['overdue','Overdue',counts.overdue,'red'],
+      ['soon','Due in ' + state.settings.days + ' days',counts.soon,'amber'],
+      ['filed','Filed',counts.filed,'green']
+    ];
+    $('tiles').innerHTML = tiles.map(function(t){
+      return '<div class="tile '+t[3]+(filter===t[0]?' active':'')+'" data-filter="'+t[0]+'" tabindex="0" role="button"><div class="n">'+t[2]+'</div><div class="l">'+t[1]+'</div></div>';
+    }).join('');
+
+    var q = $('search').value.trim().toLowerCase(), ft = $('fType').value;
+    var rows = state.clients.filter(function(c){
+      if(filter !== 'all' && status(c) !== filter) return false;
+      if(ft && c.type !== ft) return false;
+      if(q && (c.name + ' ' + (c.username||'') + ' ' + (c.phone||'')).toLowerCase().indexOf(q) < 0) return false;
+      return true;
+    }).sort(function(a,b){
+      if(!!a.filed !== !!b.filed) return a.filed ? 1 : -1;
+      return a.due < b.due ? -1 : a.due > b.due ? 1 : a.name.localeCompare(b.name);
+    });
+
+    if(!rows.length){
+      $('list').innerHTML = '<div class="empty">' + (state.clients.length
+        ? 'No filings match this view.'
+        : '<b>No clients yet.</b><br>Click “+ Add client” and enter the name, username, password and filing deadline.') + '</div>';
+      return;
+    }
+    var today = todayIso();
+    $('list').innerHTML = rows.map(function(c){
+      var st = status(c), n = daysLeft(c.due), chip;
+      if(st === 'filed') chip = '<span class="chip green">Filed' + (c.filedOn ? ' on ' + esc(nice(c.filedOn)) : '') + '</span>';
+      else if(st === 'overdue') chip = '<span class="chip red">' + esc(daysText(n)) + '</span>';
+      else if(st === 'soon') chip = '<span class="chip amber">' + esc(daysText(n)) + '</span>';
+      else chip = '<span class="chip blue">' + esc(daysText(n)) + '</span>';
+      var reminded = c.lastReminded ? '<div class="meta">Reminded ' + (c.lastReminded === today ? 'today' : 'on ' + esc(nice(c.lastReminded))) + '</div>' : '';
+      return '<article class="row '+st+'" data-id="'+esc(c.id)+'">' +
+        '<div><div class="name">'+esc(c.name)+'</div>' +
+          '<div class="meta">Username: <span class="mono">'+esc(c.username || '—')+'</span>' +
+            (c.username ? ' <button class="small" data-act="cuser">Copy</button>' : '') + (c.phone ? ' · ' + esc(c.phone) : '') + '</div>' +
+          (c.password ? '<div class="meta" style="margin-top:4px">Password: <span class="mono">'+(shown[c.id] ? esc(c.password) : '••••••••')+'</span> ' +
+            '<button class="small" data-act="pw">'+(shown[c.id] ? 'Hide' : 'Show')+'</button> <button class="small" data-act="cpw">Copy</button></div>' : '') +
+          (c.note ? '<div class="meta">📝 '+esc(c.note)+'</div>' : '') + '</div>' +
+        '<div><div class="due">'+esc(c.type)+' · '+esc(nice(c.due))+'</div>'+chip+reminded+'</div>' +
+        '<div class="acts">' +
+          (c.filed ? '<button class="small" data-act="unfile">Undo filed</button>'
+                   : '<button class="small wa" data-act="remind">Remind</button><button class="small" data-act="file">✓ Filed</button>') +
+          '<button class="small" data-act="edit">Edit</button>' +
+          '<button class="small danger" data-act="del">Delete</button>' +
+        '</div></article>';
+    }).join('');
+  }
+
+  /* ---------- client dialog ---------- */
+  function openClient(c){
+    editingId = c ? c.id : null;
+    $('dlgTitle').textContent = c ? 'Edit client' : 'Add client';
+    $('cName').value = c ? c.name : '';
+    $('cUser').value = c ? (c.username || '') : '';
+    $('cPass').value = c ? (c.password || '') : '';
+    $('cPass').type = 'password'; $('cPassShow').textContent = 'Show';
+    $('cPhone').value = c ? (c.phone || '') : '';
+    $('cType').value = c ? c.type : 'GSTR-3B';
+    $('cDue').value = c ? c.due : '';
+    $('cRepeat').value = c ? c.repeat : 'monthly';
+    $('cNote').value = c ? (c.note || '') : '';
+    $('dlgClient').showModal();
+    $('cName').focus();
+  }
+  $('cPassShow').addEventListener('click', function(){
+    var p = $('cPass'), show = p.type === 'password';
+    p.type = show ? 'text' : 'password'; this.textContent = show ? 'Hide' : 'Show';
+  });
+
+  $('frmClient').addEventListener('submit', function(){
+    var data = {
+      name:$('cName').value.trim(), username:$('cUser').value.trim(), password:$('cPass').value,
+      phone:$('cPhone').value.trim(), type:$('cType').value, due:$('cDue').value,
+      repeat:$('cRepeat').value, note:$('cNote').value.trim()
+    };
+    if(!data.name || !data.due) return;
+    if(editingId){
+      var c = find(editingId);
+      if(c){ if(c.due !== data.due){ c.filed = false; c.filedOn = null; c.lastReminded = null; } Object.assign(c, data); }
+    } else {
+      data.id = Date.now().toString(36) + Math.random().toString(36).slice(2,7);
+      data.filed = false;
+      state.clients.push(data);
+    }
+    save(); render(); toast('Client saved');
+  });
+
+  function find(id){ return state.clients.filter(function(c){ return c.id === id; })[0]; }
+
+  /* ---------- row actions ---------- */
+  $('list').addEventListener('click', function(e){
+    var b = e.target.closest('button[data-act]'); if(!b) return;
+    var c = find(b.closest('.row').dataset.id); if(!c) return;
+    var act = b.dataset.act;
+    if(act === 'edit') openClient(c);
+    else if(act === 'pw'){ shown[c.id] = !shown[c.id]; render(); }
+    else if(act === 'cpw') copyText(c.password, function(){ toast('Password copied'); });
+    else if(act === 'cuser') copyText(c.username, function(){ toast('Username copied'); });
+    else if(act === 'del'){
+      if(confirm('Delete ' + c.name + ' (' + c.type + ')? This cannot be undone.')){
+        state.clients = state.clients.filter(function(x){ return x !== c; });
+        save(); render(); toast('Deleted');
+      }
+    }
+    else if(act === 'file'){
+      var step = {monthly:1, quarterly:3, yearly:12}[c.repeat];
+      if(step){
+        var old = c.due;
+        c.due = addMonths(c.due, step); c.lastFiled = todayIso(); c.lastReminded = null;
+        toast(c.type + ' for ' + nice(old) + ' filed. Next deadline: ' + nice(c.due));
+      } else {
+        c.filed = true; c.filedOn = todayIso(); toast('Marked as filed');
+      }
+      save(); render();
+    }
+    else if(act === 'unfile'){ c.filed = false; c.filedOn = null; save(); render(); }
+    else if(act === 'remind') openMsg(c);
+  });
+
+  /* ---------- reminder ---------- */
+  function openMsg(c){
+    msgClient = c;
+    $('msgTo').textContent = 'To: ' + c.name + (c.phone ? ' · ' + c.phone : ' · no phone number saved');
+    $('msgText').value = fill(state.settings.template, c);
+    var has = phoneDigits(c.phone).length >= 11;
+    $('msgWa').disabled = $('msgSms').disabled = false;
+    $('msgWa').title = has ? '' : 'No number saved – WhatsApp will ask you to pick a contact';
+    $('dlgMsg').showModal();
+  }
+  function markReminded(){
+    if(msgClient){ msgClient.lastReminded = todayIso(); save(); render(); }
+  }
+  $('msgWa').addEventListener('click', function(){
+    var p = phoneDigits(msgClient.phone), t = encodeURIComponent($('msgText').value);
+    openUrl('https://wa.me/' + (p.length >= 11 ? p : '') + '?text=' + t, true);
+    markReminded(); $('dlgMsg').close();
+  });
+  $('msgSms').addEventListener('click', function(){
+    var p = phoneDigits(msgClient.phone);
+    openUrl('sms:' + (p ? '+' + p : '') + '?body=' + encodeURIComponent($('msgText').value), false);
+    markReminded(); $('dlgMsg').close();
+  });
+  $('msgCopy').addEventListener('click', function(){
+    copyText($('msgText').value, function(){ toast('Message copied'); markReminded(); });
+  });
+
+  /* ---------- settings ---------- */
+  var SAMPLE = {name:'Ravi Traders', username:'ravitraders', type:'GSTR-3B', due:iso(new Date(Date.now() + 3*86400000))};
+  function preview(){ $('tplPreview').textContent = fill($('sTpl').value, SAMPLE); }
+  $('btnSettings').addEventListener('click', function(){
+    $('sFirm').value = state.settings.firm; $('sDays').value = state.settings.days; $('sTpl').value = state.settings.template;
+    preview(); $('dlgSettings').showModal();
+  });
+  $('sTpl').addEventListener('input', preview);
+  $('sReset').addEventListener('click', function(){ $('sTpl').value = DEFAULT_TPL; preview(); });
+  $('frmSettings').addEventListener('submit', function(){
+    var firmBefore = state.settings.firm;
+    state.settings.firm = $('sFirm').value.trim();
+    state.settings.days = Math.min(30, Math.max(1, parseInt($('sDays').value, 10) || 5));
+    state.settings.template = $('sTpl').value.trim() || DEFAULT_TPL;
+    save(); render(); toast('Settings saved');
+  });
+
+  /* ---------- backup ---------- */
+  $('btnBackup').addEventListener('click', function(){ $('dlgBackup').showModal(); });
+  $('bExport').addEventListener('click', function(){
+    download('gst-desk-backup-' + todayIso() + '.json', JSON.stringify(state, null, 2), 'application/json');
+  });
+  $('bCsv').addEventListener('click', function(){
+    var q = function(v){ v = String(v == null ? '' : v); if(/^[=+\-@]/.test(v)) v = "'" + v; return '"' + v.replace(/"/g,'""') + '"'; };
+    var lines = [['Client','Username','Phone','Return','Deadline','Status','Repeats','Note'].map(q).join(',')];
+    state.clients.forEach(function(c){
+      lines.push([c.name, c.username, c.phone, c.type, c.due, c.filed ? 'Filed' : daysText(daysLeft(c.due)), c.repeat, c.note].map(q).join(','));
+    });
+    download('gst-clients-' + todayIso() + '.csv', '\ufeff' + lines.join('\r\n'), 'text/csv');
+  });
+  $('bImport').addEventListener('click', function(){ $('bFile').click(); });
+  $('bFile').addEventListener('change', function(){
+    var f = this.files[0]; if(!f) return;
+    var r = new FileReader();
+    r.onload = function(){
+      try {
+        var s = JSON.parse(r.result);
+        if(!s || !Array.isArray(s.clients)) throw 0;
+        var ok = s.clients.filter(function(c){ return c && typeof c.name === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(c.due); });
+        if(!confirm('Replace the current list (' + state.clients.length + ' filings) with this backup (' + ok.length + ' filings)?')) return;
+        ok.forEach(function(c, i){ c.id = String(c.id || ('imp' + i)); c.type = c.type || 'Other'; c.repeat = c.repeat || 'none'; });
+        state = {clients:ok, settings:Object.assign({firm:'', days:5, template:DEFAULT_TPL}, s.settings || {})};
+        save(); render(); toast('Backup restored'); $('dlgBackup').close();
+      } catch(e){ alert('This file is not a GST Desk backup.'); }
+    };
+    r.readAsText(f); this.value = '';
+  });
+
+  /* ---------- wiring ---------- */
+  var opts = TYPES.map(function(t){ return '<option>' + esc(t) + '</option>'; }).join('');
+  $('cType').innerHTML = opts; $('fType').insertAdjacentHTML('beforeend', opts);
+  $('btnAdd').addEventListener('click', function(){ openClient(null); });
+  $('search').addEventListener('input', render);
+  $('fType').addEventListener('change', render);
+  $('tiles').addEventListener('click', function(e){ var t = e.target.closest('.tile'); if(t){ filter = t.dataset.filter; render(); } });
+  $('tiles').addEventListener('keydown', function(e){ if(e.key === 'Enter' || e.key === ' '){ var t = e.target.closest('.tile'); if(t){ e.preventDefault(); filter = t.dataset.filter; render(); } } });
+  document.querySelectorAll('[data-close]').forEach(function(b){ b.addEventListener('click', function(){ b.closest('dialog').close(); }); });
+  render();
+})();
+</script>
+</body>
+</html>
