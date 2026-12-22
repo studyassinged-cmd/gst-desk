@@ -405,7 +405,15 @@
   }
   $('msgWa').addEventListener('click', function(){
     var p = phoneDigits(msgClient.phone), t = encodeURIComponent($('msgText').value);
-    openUrl('https://wa.me/' + (p.length >= 11 ? p : '') + '?text=' + t, true);
+    var num = p.length >= 11 ? p : '';
+    if(window.Android || /Android|iPhone|iPad|iPod/i.test(navigator.userAgent)){
+      openUrl('https://wa.me/' + num + '?text=' + t, true);          // phone: WhatsApp app
+    } else {
+      // computer: WhatsApp Web in Chrome, always in the same tab
+      var w = window.open('https://web.whatsapp.com/send?' + (num ? 'phone=' + num + '&' : '') + 'text=' + t, 'gstdesk_whatsapp');
+      if(w){ try { w.opener = null; } catch(e){} }
+      else toast('Chrome blocked the WhatsApp tab – allow pop-ups for this page');
+    }
     markReminded(); $('dlgMsg').close();
   });
   $('msgSms').addEventListener('click', function(){
